@@ -9,7 +9,10 @@ Prices: every shop variant gets its FA Retail USD price; a kit variant
 kit % = 1 − FA kit price ÷ Σ FA part list (as the catalog seed did).
 
 Stock: the shop tracks POOLS (bulk grit in oz, Gugolz in half kg, pads,
-plates, AccuLap), not the jars. Pool qty = FA on hand (pool + anything built
+plates, AccuLap), not the jars. A product on the shop's "Bulk freight" shipping
+profile (cartons, pails, bulk pitch: drop shipped by Salem) is never stocked:
+no pool links, not tracked, even when its SKU is a pool (bulk pitch H55, HA30;
+their FA Retail price is the bulk price). Pool qty = FA on hand (pool + anything built
 from it, e.g. finished jars, + sealed cartons of it) − undelivered FA sales
 orders, all converted
 through BOMs and foreign codes into pool units. Variant → pool links and the
@@ -28,6 +31,7 @@ foreach (array('PADS', 'PLATE-6', 'PLATE-8', 'PLATE-10', 'PLATE-12',
     'HA00', 'HA09', 'HA18', 'HA30', 'HA39', 'HA60', 'HA63', 'HA78') as $p) $MEDUSA_POOLS[$p] = 1;
 
 $MEDUSA_RETAIL = 1;   // FA sales type the shop sells at
+$MEDUSA_BULK_PROFILE = 'Bulk freight';   // shop src/lib/bulk.ts BULK_PROFILE
 
 /** FA BOMs and foreign codes, loaded once. */
 function medusa_fa_structure() {
@@ -154,13 +158,15 @@ function medusa_push_plan($loc) {
 
     // ---- prices, links, kit parts ----
     $products = medusa_list('/admin/products', 'products',
-        'id,title,metadata,variants.id,variants.sku,variants.manage_inventory,variants.metadata,'
+        'id,title,metadata,shipping_profile.name,variants.id,variants.sku,variants.manage_inventory,variants.metadata,'
         .'variants.prices.id,variants.prices.amount,variants.prices.currency_code,'
         .'variants.inventory_items.inventory_item_id,variants.inventory_items.required_quantity', $error);
     if ($error != '') return array($rows, $variants, $links, $levels, $error);
     $sku_of = array_flip($item_id);
 
+    global $MEDUSA_BULK_PROFILE;
     foreach ($products as $p) {
+        $dropship = isset($p['shipping_profile']['name']) && $p['shipping_profile']['name'] === $MEDUSA_BULK_PROFILE;
         foreach ($p['variants'] as $v) {
             $sku = $v['sku'];
             $meta = is_array($v['metadata']) ? $v['metadata'] : array();
@@ -196,7 +202,8 @@ function medusa_push_plan($loc) {
             } else {
                 $price = medusa_retail($sku);
                 if ($price === null) { $rows[] = array('warning', $sku, 'no FA Retail price; shop price left alone', '', ''); }
-                $want_links = medusa_pool_units($sku);
+                // Drop shipped: never linked to the shop's stock (its links, if any, are removed).
+                $want_links = $dropship ? array() : medusa_pool_units($sku);
             }
 
             if ($price !== null) {
