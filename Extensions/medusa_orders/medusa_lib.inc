@@ -204,7 +204,8 @@ $MEDUSA_ORDER_FIELDS = 'id,display_id,email,created_at,currency_code,status,paym
     . 'items.tax_lines.code,items.variant.metadata,'
     . 'payment_collections.payments.id,payment_collections.payments.amount,payment_collections.payments.data,'
     . 'payment_collections.payments.captured_at,payment_collections.payments.canceled_at,'
-    . 'payment_collections.payments.refunds.amount,fulfillments.data,fulfillments.canceled_at';
+    . 'payment_collections.payments.refunds.amount,fulfillments.data,fulfillments.canceled_at,'
+    . 'shipping_methods.data';
 
 /** Paid, then refunded in full before it shipped: only Stripe's kept fee goes into FA. */
 function medusa_order_refunded_unshipped($o) {
@@ -368,16 +369,24 @@ function medusa_qty_list($list) {
     return implode(', ', $t);
 }
 
+/** Shipping choices only a bulk cart offers (shop backend src/lib/bulk.ts). */
+$MEDUSA_BULK_FREIGHT = array('quote', 'own-account');
+
 /**
- * The FA location for an order. A bulk order (every line a sealed carton, setting
- * "cartons") ships from Salem, so it goes to the "Bulk order location" setting:
- * its carton is received there and delivered from there, and never counts in the
- * shop's stock. The shop never mixes bulk with anything else. Any other order
- * keeps the branch's location.
+ * The FA location for an order. A bulk order ships from Salem, so it goes to the
+ * "Bulk order location" setting: it is received there and delivered from there,
+ * and never counts in the shop's stock. The shop never mixes bulk with anything
+ * else. An order is bulk when the customer picked a bulk freight choice ("Freight
+ * quoted after you order" or "Provide carrier shipping account": bulk grit
+ * cartons, and since 12-04 bulk pitch, e.g. H55 / HA30), or when every line is a
+ * sealed carton (setting "cartons"). Any other order keeps the branch's location.
  */
 function medusa_order_location($o, $default) {
+    global $MEDUSA_BULK_FREIGHT;
     $bulk = medusa_get('bulklocation');
     if ($bulk == '' || !count($o['items'])) return $default;
+    foreach ((array)@$o['shipping_methods'] as $sm)
+        if (in_array(@$sm['data']['freight'], $MEDUSA_BULK_FREIGHT, true)) return $bulk;
     $cartons = medusa_cartons();
     foreach ($o['items'] as $it)
         if (!isset($cartons[$it['variant_sku']])) return $default;
