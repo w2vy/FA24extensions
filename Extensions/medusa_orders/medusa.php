@@ -187,8 +187,9 @@ if ($action == 'show') {
         locations_list_row(_("Shop stock location:"), 'location', medusa_get('location', 'DEF'));
         locations_list_row(_("Bulk order location (cartons shipped by Salem):"), 'bulklocation', medusa_get('bulklocation', medusa_get('location', 'DEF')));
         text_row("Auto-dispatch from sales order # (blank = off)", 'dispatchfrom', medusa_get('dispatchfrom'), 10, 20);
-        textarea_row("Sealed cartons that open into bulk<br>(one per line: AA509 = WAO9 * 44)", 'cartons', medusa_get('cartons'), 30, 6);
-        textarea_row("Packing boxes: shop box = FA item<br>(one per line: MFRB = MFRB)", 'boxes', medusa_get('boxes'), 30, 4);
+        // max 0: no 255-character cap (FA's textarea default); the value column is text.
+        textarea_row("Sealed cartons that open into bulk<br>(one per line: AA509 = WAO9 * 44)", 'cartons', medusa_get('cartons'), 40, 12, 0);
+        textarea_row("Packing boxes: shop box = FA item<br>(one per line: MFRB = MFRB)", 'boxes', medusa_get('boxes'), 40, 6, 0);
     }
     end_table(1);
     if (!$found) {
